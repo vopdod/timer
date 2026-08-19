@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Таймер в минутах</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e2e;
+            color: #cdd6f4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            background: #313244;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            text-align: center;
+            max-width: 450px;
+            width: 100%;
+        }
+        h1 { color: #89b4fa; margin-top: 0; font-size: 24px; }
+        label { display: block; margin: 15px 0 5px; text-align: left; font-weight: bold; font-size: 14px; }
+        select, input, button {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 6px;
+            border: 1px solid #45475a;
+            background: #11111b;
+            color: #cdd6f4;
+            font-size: 16px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #a6e3a1;
+            color: #11111b;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            margin-top: 15px;
+            transition: background 0.2s;
+        }
+        button:hover { background: #94e2d5; }
+        .time-display {
+            background: #181825;
+            padding: 12px;
+            border-radius: 6px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 16px;
+            color: #f9e2af;
+            border: 1px solid #45475a;
+        }
+        #result {
+            font-size: 36px;
+            font-weight: bold;
+            color: #f38ba8;
+            margin-top: 25px;
+            word-wrap: break-word;
+            background: #11111b;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #f38ba8;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>⏱️ Отсчёт строго в минутах</h1>
+
+    <!-- 1. Выбор часового пояса -->
+    <label for="timezone">1. Выберите часовой пояс:</label>
+    <select id="timezone"></select>
+
+    <!-- Текущее время в выбранном поясе -->
+    <div class="time-display" id="localTimeDisplay">Определяем время...</div>
+
+    <!-- 2. Выбор даты и времени назначения -->
+    <label for="targetDate">2. До какой даты и времени считать:</label>
+    <input type="datetime-local" id="targetDate">
+
+    <button id="startBtn">Запустить таймер</button>
+
+    <!-- Результат -->
+    <label>Осталось времени:</label>
+    <div id="result">0 мин.</div>
+</div>
+
+<script>
+    // Список часовых поясов
+    const timezones = [
+        { name: "Москва (UTC+3)", id: "Europe/Moscow" },
+        { name: "Калининград (UTC+2)", id: "Europe/Kaliningrad" },
+        { name: "Самара (UTC+4)", id: "Europe/Samara" },
+        { name: "Екатеринбург (UTC+5)", id: "Asia/Yekaterinburg" },
+        { name: "Омск (UTC+6)", id: "Asia/Omsk" },
+        { name: "Красноярск (UTC+7)", id: "Asia/Krasnoyarsk" },
+        { name: "Иркутск (UTC+8)", id: "Asia/Irkutsk" },
+        { name: "Якутск (UTC+9)", id: "Asia/Yakutsk" },
+        { name: "Владивосток (UTC+10)", id: "Asia/Vladivostok" },
+        { name: "Лондон (UTC+0)", id: "Europe/London" },
+        { name: "Нью-Йорк (UTC-5)", id: "America/New_York" },
+        { name: "Токио (UTC+9)", id: "Asia/Tokyo" }
+    ];
+
+    const tzSelect = document.getElementById('timezone');
+    const localTimeDisplay = document.getElementById('localTimeDisplay');
+    const targetDateInput = document.getElementById('targetDate');
+    const startBtn = document.getElementById('startBtn');
+    const resultDisplay = document.getElementById('result');
+
+    let timerInterval = null;
+
+    // Заполняем выпадающий список
+    timezones.forEach(tz => {
+        const option = document.createElement('option');
+        option.value = tz.id;
+        option.textContent = tz.name;
+        if(tz.id === "Europe/Moscow") option.selected = true; // Москва по умолчанию
+        tzSelect.appendChild(option);
+    });
+
+    // Получение точной даты и времени в выбранном поясе
+    function getTzDate(tz) {
+        const now = new Date();
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            timeZone: tz,
+            year: 'numeric', month: 'numeric', day: 'numeric',
+            hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: false
+        });
+        
+        // Разбираем строку формата MM/DD/YYYY, HH:MM:SS
+        const parts = formatter.formatToParts(now);
+        const map = {};
+        parts.forEach(p => map[p.type] = p.value);
+        
+        return new Date(map.year, map.month - 1, map.day, map.hour, map.minute, map.second);
+    }
+
+    // Обновление текущих часов на экране
+    function updateLocalClock() {
+        const tz = tzSelect.value;
+        const tzNow = getTzDate(tz);
+        
+        const day = String(tzNow.getDate()).padStart(2, '0');
+        const month = String(tzNow.getMonth() + 1).padStart(2, '0');
+        const year = tzNow.getFullYear();
+        const hours = String(tzNow.getHours()).padStart(2, '0');
+        const minutes = String(tzNow.getMinutes()).padStart(2, '0');
+        const seconds = String(tzNow.getSeconds()).padStart(2, '0');
+
+        localTimeDisplay.textContent = `Сейчас там: ${day}.${month}.${year} — ${hours}:${minutes}:${seconds}`;
+    }
+
+    // Запускаем постоянное обновление часов
+    setInterval(updateLocalClock, 1000);
+    tzSelect.addEventListener('change', updateLocalClock);
+    updateLocalClock();
+
+    // Главная функция отсчета минут
+    function startCountdown() {
+        if(timerInterval) clearInterval(timerInterval);
+
+        const targetValue = targetDateInput.value;
+        if(!targetValue) {
+            alert("Пожалуйста, сначала выберите дату и время!");
+            return;
+        }
+
+        // Вытаскиваем год, месяц, день, часы и минуты из инпута вручную
+        const [datePart, timePart] = targetValue.split('T');
+        const [year, month, day] = datePart.split('-').map(Number);
+        const [hours, minutes] = timePart.split(':').map(Number);
+        
+        // Создаем чистый объект целевого времени
+        const targetDateObj = new Date(year, month - 1, day, hours, minutes, 0);
+
+        function calculate() {
+            const tz = tzSelect.value;
+            const nowInTz = getTzDate(tz);
+            
+            // Разница в миллисекундах
+            const diffMs = targetDateObj - nowInTz;
+
+            if (diffMs <= 0) {
+                resultDisplay.textContent = "0 мин.";
+                clearInterval(timerInterval);
+                return;
+            }
+
+            // Переводим миллисекунды строго в минуты и округляем вверх
+            const totalMinutes = Math.ceil(diffMs / 1000 / 60);
+            
+            // Красиво выводим число минут на экран
+            resultDisplay.textContent = `${totalMinutes.toLocaleString('ru-RU')} мин.`;
+        }
+
+        calculate();
+        // Пересчитываем каждую секунду, чтобы минуты таяли в реальном времени
+        timerInterval = setInterval(calculate, 1000);
+    }
+
+    startBtn.addEventListener('click', startCountdown);
+</script>
+
+</body>
+</html>
